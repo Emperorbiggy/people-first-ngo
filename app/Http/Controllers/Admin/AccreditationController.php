@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\AccreditedApplicantsExport;
 use App\Http\Controllers\Controller;
 use App\Models\DataboyApplication;
 use App\Models\Ward;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Facades\Excel;
 
 class AccreditationController extends Controller
 {
@@ -55,24 +57,7 @@ class AccreditationController extends Controller
     {
         $search = trim((string) $request->get('q', ''));
 
-        $applications = DataboyApplication::with([
-                'databoy:id,full_name',
-                'lga:id,name',
-                'ward:id,name',
-                'accreditedBy:id,name',
-                'accreditedByDataboy:id,full_name',
-            ])
-            ->where('is_accredited', true)
-            // Searching here rather than in the browser: the page no longer
-            // holds every accredited applicant to filter through.
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('full_name', 'like', "%{$search}%")
-                ->orWhere('calling_phone_number', 'like', "%{$search}%")))
-            ->orderByDesc('accredited_at')
-            ->select([
-                'id', 'full_name', 'calling_phone_number', 'registered_by', 'lga_id', 'ward_id',
-                'passport_photograph_path', 'accredited_at', 'accredited_by', 'accredited_by_databoy_id',
-            ])
+        $applications = $this->accreditedQuery($search)
             ->paginate(50)
             ->withQueryString()
             // through() maps the rows and keeps the paginator around them.
@@ -90,6 +75,40 @@ class AccreditationController extends Controller
             ]);
 
         return inertia('Admin/AccreditedList', compact('applications', 'search'));
+    }
+
+    public function exportList(Request $request)
+    {
+        $search = trim((string) $request->get('q', ''));
+
+        return Excel::download(
+            new AccreditedApplicantsExport($this->accreditedQuery($search)),
+            'accredited_list_' . now()->format('Y-m-d') . '.xlsx'
+        );
+    }
+
+    /** Accredited applicants, newest first — shared by the list page and its export. */
+    private function accreditedQuery(string $search)
+    {
+        return DataboyApplication::with([
+                'databoy:id,full_name',
+                'lga:id,name',
+                'ward:id,name',
+                'accreditedBy:id,name',
+                'accreditedByDataboy:id,full_name',
+            ])
+            ->where('is_accredited', true)
+            // Searching here rather than in the browser: the page no longer
+            // holds every accredited applicant to filter through.
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('full_name', 'like', "%{$search}%")
+                ->orWhere('calling_phone_number', 'like', "%{$search}%")))
+            ->orderByDesc('accredited_at')
+            ->orderByDesc('id')
+            ->select([
+                'id', 'full_name', 'calling_phone_number', 'registered_by', 'lga_id', 'ward_id',
+                'passport_photograph_path', 'accredited_at', 'accredited_by', 'accredited_by_databoy_id',
+            ]);
     }
 
     public function wardStats()
