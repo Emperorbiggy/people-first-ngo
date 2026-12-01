@@ -219,6 +219,7 @@ Route::middleware('auth')->group(function () {
 
     // Admin Databoy overview
     Route::get('/admin/databoy', [AdminDataboyController::class, 'index'])->name('admin.databoy');
+    Route::get('/admin/databoy/export', [AdminDataboyController::class, 'exportExcel'])->name('admin.databoy.export');
     Route::get('/admin/databoy-wards', [AdminDataboyController::class, 'wardAssignments'])->name('admin.databoy-wards');
     Route::post('/admin/databoy/{databoy}/toggle', [AdminDataboyController::class, 'toggle'])->name('admin.databoy.toggle');
     Route::post('/admin/databoy/{databoy}/role', [AdminDataboyController::class, 'updateRole'])->name('admin.databoy.role');

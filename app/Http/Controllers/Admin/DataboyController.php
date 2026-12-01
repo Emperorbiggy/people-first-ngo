@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\DataboysExport;
 use App\Http\Controllers\Controller;
 use App\Models\Databoy;
 use App\Models\Lga;
 use App\Models\Ward;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
 
 class DataboyController extends Controller
 {
@@ -46,6 +48,22 @@ class DataboyController extends Controller
         $lgas = Lga::orderBy('name')->get(['id', 'name']);
 
         return inertia('Admin/Databoy', compact('stats', 'lgaCoverage', 'databoys', 'lgas'));
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $search = trim((string) $request->get('q', ''));
+
+        $query = Databoy::with(['state:id,name', 'lga:id,name', 'ward:id,name'])
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('full_name', 'like', "%{$search}%")
+                ->orWhereHas('ward', fn ($wq) => $wq->where('name', 'like', "%{$search}%"))))
+            ->orderByDesc('id');
+
+        return Excel::download(
+            new DataboysExport($query),
+            'databoys_' . now()->format('Y-m-d') . '.xlsx'
+        );
     }
 
     public function wardAssignments()
