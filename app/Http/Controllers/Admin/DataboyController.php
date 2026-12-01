@@ -55,6 +55,9 @@ class DataboyController extends Controller
         $search = trim((string) $request->get('q', ''));
 
         $query = Databoy::with(['state:id,name', 'lga:id,name', 'ward:id,name'])
+            // Exclude admin-created login-only officer accounts (PO check-in & APO accreditation),
+            // which live in the databoys table without registration, address, or bank details.
+            ->where(fn ($q) => $q->whereIn('role', ['databoy', 'accreditation_boy'])->orWhereNull('role'))
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('full_name', 'like', "%{$search}%")
                 ->orWhereHas('ward', fn ($wq) => $wq->where('name', 'like', "%{$search}%"))))
